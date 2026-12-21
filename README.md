@@ -1,41 +1,51 @@
 # Progit UI
 
-Run `npm ci` and `npm run dev` with Node 22. The SvelteKit app uses
-`http://localhost:8082` for the sibling Go API. Set `VITE_API_URL` in
-`.env.local` before starting or building to change the origin (no trailing slash).
+Progit is a SvelteKit 3 single-page training planner built with Svelte 5 runes and strict TypeScript.
 
-Guests start with three sample programs. Guest changes stay in this browser
-and are separate from the account opened through Sign in or Create account.
-Account tokens live in session storage. Closing the tab ends the local session.
+## Development
 
-Signed-in users load the list from `GET /program`. Opening a program fetches
-`GET /program/{id}` each time, including blocks, weeks, workouts and planned exercises.
-Card counts appear after opening a program. Account plans stay in memory
-and the app ignores local account caches written by previous versions.
+Use Node 22.23 or a compatible current Node release.
 
-A new program automatically gets Block 1 and Week 1. The editor creates
-unknown exercise names in the API catalog. It posts one row per exercise to
-`POST /workout/{workout_id}/exercise`. Reps, weight, RPE and RIR apply to all
-sets in that row. Older guest plans group consecutive sets with identical
-targets and keep distinct targets separate.
+```sh
+npm ci
+npm run dev
+```
 
-The API requires migration `20261221002807_workout_exercises.sql` and a
-restart. The migration drops the previous planned sets table and session
-references. Preserve any needed data before applying it.
+The API origin defaults to `http://localhost:8082`. Set `VITE_API_URL` in `.env.local` before starting or building to use another origin. Omit the trailing slash. Guest mode runs offline from the API. The Manrope font and illustrated covers are bundled locally.
 
-Workout editing and deletion require the API migration
-`20261221105129_workout_edit_and_delete.sql` and a backend restart.
-Expand a workout to edit or delete it. Edits use one `PUT /workout/{id}`
-and omit the exercise list when only the name or focus changes. Confirmed
-deletion preserves logged history. Copy week creates an independent copy
-in the current block, another block, or a new block.
+## Routes
 
-Delete week requires API migration `20261221150000_training_week_delete.sql`.
-Confirming removes the week and its planned workouts while preserving
-logged sessions and sets.
+| URL | Behavior |
+| --- | --- |
+| `/` | Sort programs and switch between cards and a list. Account counts come directly from `GET /program`. |
+| `/programs/new` | Create a program, Block 1, Week 1 and the initial workout. |
+| `/programs/[programId]` | Manage blocks, copy or delete weeks and inspect workouts. |
+| `/programs/[programId]/workouts/new?blockId=…&weekId=…` | Add a workout to the specified week and block. |
+| `/programs/[programId]/workouts/[workoutId]/edit` | Locate and update a workout within its program. |
 
-Creating a workout uses sequential requests. Retry resumes after confirmed writes while the editor stays open.
-Cancel cannot undo successful requests, and a lost response can leave an
-unconfirmed write on the server.
+The root layout disables SSR and prerendering, restores the session and hosts the header and authentication dialog. Detail and editor routes resolve their IDs from the URL on every entry. Invalid links offer a way back to the catalog or program. Use a SvelteKit-compatible host that serves the SPA on direct requests to every route.
 
-Use `npm run check` for diagnostics and `npm run build` for production.
+## Architecture
+
+- `src/lib/domain` defines models, ID and summary helpers, and validation for names, credentials and numeric training targets.
+- `src/lib/api` contains the HTTP client, token storage, wire types, mappers and endpoint modules. Add future Logbook endpoints in a sibling API module using the shared client. Only explicitly selected fields go on the wire.
+- `src/lib/repositories` implements the same `PlanRepository` for API and guest workspaces. API reads take abort signals. The guest repository migrates legacy per-set targets by combining consecutive identical sets, repairs duplicate IDs and assigns fresh IDs to copied weeks and workouts.
+- `src/lib/state` holds the session and page-scoped program and exercise catalog stores. Session changes replace the active repository. Each dialog and editor manages its own pending state and errors.
+- `src/lib/components` groups shared UI, layout, authentication, catalog, detail and editor components. Component styles are scoped. `src/lib/styles` contains only design tokens and a small reset.
+
+## Persistence and writes
+
+Guests start with three sample programs. Changes use `localStorage` keys `progit.guest` and `progit.guest.lastId`. Account plans stay separate. Access and refresh tokens use `sessionStorage` under `progit.tokens`. If browser storage is unavailable, in-memory changes or credentials may be lost on reload. Concurrent unauthorized requests share a single token refresh.
+
+The API repository resolves unknown exercise names through the exercise catalog. A duplicate-name conflict triggers a fresh lookup. Each workout and all its rows are created in one atomic POST. Program, block, week and catalog creation are separate API requests. If initial setup fails after creating the program, reopen it from the catalog to finish. Editing uses a single PUT and omits unchanged exercise rows. An empty array clears the planned rows. Deleting planned weeks and workouts preserves logged history.
+
+## Verification
+
+```sh
+npm run check
+npm test
+npm run build
+npm run preview
+```
+
+Vitest covers HTTP refresh and error handling, DTO mapping, validation, guest migration, identity and copying, plus API summaries, workout writes and duplicate exercise recovery. Tests use in-memory storage and mocked HTTP responses and require no running API.

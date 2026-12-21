@@ -1,0 +1,23 @@
+:root {
+	--paper: #f7f8fa;
+	--surface: #fff;
+	--ink: #191c25;
+	--muted: #606879;
+	--line: #e0e3e9;
+	--shade: #f1f3f6;
+	--orange: #e74a13;
+	--accent: #d63e0c;
+	--tint: #fff1e9;
+	--danger: #b62937;
+	--radius: 18px;
+	--small: 10px;
+	--shadow: 0 2px 4px #151d3010, 0 8px 22px #151d3004;
+	--font: 'Manrope Variable', system-ui, sans-serif;
+	--width: min(1176px, 92%);
+	--speed: 160ms;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--speed: 0s;
+	}
+}
