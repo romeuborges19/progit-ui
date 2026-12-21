@@ -18,12 +18,16 @@ export type ExerciseDetail = {
 	rpe: number | null;
 	rir: number | null;
 };
-export type WorkoutDetail = Named & { focus: string; exercises: ExerciseDetail[] };
-export type WeekDetail = Named & { workouts: WorkoutDetail[] };
-export type BlockDetail = Named & { training_weeks: WeekDetail[] };
+export type WorkoutDetail = Named & {
+	workout_order: number;
+	focus: string;
+	exercises: ExerciseDetail[];
+};
+export type WeekDetail = Named & { week_order: number; workouts: WorkoutDetail[] };
+export type BlockDetail = Named & { block_order: number; training_weeks: WeekDetail[] };
 export type ProgramDetail = ProgramDto & { training_blocks: BlockDetail[] };
-export type CreatedBlock = Named & { program: ProgramDto };
-export type CreatedWeek = Named & { training_block: CreatedBlock };
+export type CreatedBlock = Named & { block_order: number; program: ProgramDto };
+export type CreatedWeek = Named & { week_order: number; training_block: CreatedBlock };
 export type CreatedWorkout = WorkoutDetail & { training_week: CreatedWeek };
 export type ExerciseCreate = Targets & { exercise_id: number; exercise_order: number };
 export type WorkoutCreate = { name: string; focus: string; exercises?: ExerciseCreate[] };

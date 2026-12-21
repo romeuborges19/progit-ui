@@ -9,7 +9,7 @@
 		close,
 		save,
 	}: {
-		kind: 'block' | 'week';
+		kind: 'program' | 'block' | 'week';
 		initial: string;
 		close: () => void;
 		save: (name: string) => Promise<void>;
@@ -17,6 +17,11 @@
 	let name = $state(untrack(() => initial));
 </script>
 
-<Modal title={'Add ' + kind} {close} save={() => save(requiredName(name))}>
-	<Field label={kind === 'block' ? 'Block name' : 'Week name'} bind:value={name} />
+<Modal
+	title={kind === 'program' ? 'New program' : 'Add ' + kind}
+	action={kind === 'program' ? 'Create program' : 'Add ' + kind}
+	{close}
+	save={() => save(requiredName(name))}
+>
+	<Field label={kind[0].toUpperCase() + kind.slice(1) + ' name'} bind:value={name} />
 </Modal>

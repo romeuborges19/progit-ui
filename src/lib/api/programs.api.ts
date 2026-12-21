@@ -28,6 +28,36 @@ export class ProgramsApi {
 	create(name: string) {
 		return this.client.request<ProgramDto>('/program', { method: 'POST', body: { name } });
 	}
+	renameProgram(id: number, name: string) {
+		return this.client.request<ProgramDto>('/program/' + id, { method: 'PUT', body: { name } });
+	}
+	deleteProgram(id: number) {
+		return this.client.request<void>('/program/' + id, { method: 'DELETE' });
+	}
+	renameBlock(id: number, blockId: number, name: string) {
+		return this.client.request<CreatedBlock>(blocks(id) + '/' + blockId, {
+			method: 'PUT',
+			body: { name },
+		});
+	}
+	deleteBlock(id: number, blockId: number) {
+		return this.client.request<void>(blocks(id) + '/' + blockId, { method: 'DELETE' });
+	}
+	renameWeek(ref: WeekRef, name: string) {
+		return this.client.request<CreatedWeek>(week(ref), { method: 'PUT', body: { name } });
+	}
+	private order(path: string, ids: number[]) {
+		return this.client.request<void>(path + '/order', { method: 'PUT', body: { ids } });
+	}
+	reorderBlocks(id: number, ids: number[]) {
+		return this.order(blocks(id), ids);
+	}
+	reorderWeeks(id: number, blockId: number, ids: number[]) {
+		return this.order(weeks(id, blockId), ids);
+	}
+	reorderWorkouts(ref: WeekRef, ids: number[]) {
+		return this.order(week(ref) + '/workout', ids);
+	}
 	addBlock(id: number, name: string) {
 		return this.client.request<CreatedBlock>(blocks(id), { method: 'POST', body: { name } });
 	}

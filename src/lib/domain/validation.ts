@@ -30,23 +30,26 @@ export function validateRegistration(input: Registration) {
 		throw Error('Use at least 8 characters and at most 72 bytes for your password.');
 }
 
+export type TargetKey = keyof typeof limits;
+export const targetKeys = Object.keys(limits) as TargetKey[];
+
+export function validTarget(key: TargetKey, n: number | undefined) {
+	if (n == null) return key !== 'sets' && key !== 'reps';
+	const { min, max, step } = limits[key];
+	return (
+		Number.isFinite(n) && n >= min && n <= max && Math.abs(n / step - Math.round(n / step)) <= 1e-8
+	);
+}
+
 export function validateWorkout(draft: WorkoutDraft): WorkoutDraft {
 	const name = requiredName(draft.name, 'Workout name');
 	const focus = draft.focus.trim();
 	if ([...focus].length > maxName) throw Error('Focus must be 255 characters or fewer.');
 	const exercises = draft.exercises.map((row) => {
 		const name = requiredName(row.name, 'Exercise name');
-		for (const key of Object.keys(limits) as (keyof typeof limits)[]) {
-			const n = row[key];
-			if (n == null && key !== 'sets' && key !== 'reps') continue;
+		for (const key of targetKeys) {
 			const { min, max, step } = limits[key];
-			if (
-				n == null ||
-				!Number.isFinite(n) ||
-				n < min ||
-				n > max ||
-				Math.abs(n / step - Math.round(n / step)) > 1e-8
-			)
+			if (!validTarget(key, row[key]))
 				throw Error(`Check ${key} for ${name}. Use ${min} to ${max} in increments of ${step}.`);
 		}
 		return { ...row, name };

@@ -3,7 +3,7 @@ import { ProgramsApi } from '../api/programs.api';
 import { CatalogApi } from '../api/catalog.api';
 import { fromSummary, fromDetail, fromBlock, fromWorkout, toWorkout, toCopy } from '../api/mappers';
 import { sameRows, message } from '../domain/helpers';
-import { maxInt } from '../domain/validation';
+import { maxInt, requiredName } from '../domain/validation';
 import type { CopyDestination, Named, WeekRef, Workout, WorkoutDraft } from '../domain/models';
 import type { PlanRepository } from './plan-repository';
 
@@ -58,6 +58,10 @@ export class ApiPlanRepository implements PlanRepository {
 			return toWorkout(draft, undefined, true);
 		const ids: number[] = [];
 		for (const row of draft.exercises) {
+			if (!original && row.exerciseId) {
+				ids.push(row.exerciseId);
+				continue;
+			}
 			const prev = original?.exercises.find((i) => i.id === row.id);
 			ids.push(
 				prev?.exerciseId && prev.name === row.name ? prev.exerciseId : await this.resolve(row.name),
@@ -65,17 +69,42 @@ export class ApiPlanRepository implements PlanRepository {
 		}
 		return toWorkout(draft, ids, !!original);
 	}
-	async createProgram(name: string, first: WorkoutDraft) {
-		const body = await this.payload(first);
-		const { id: programId } = await this.plans.create(name);
+	async createProgram(name: string) {
+		const { id: programId } = await this.plans.create(requiredName(name));
 		try {
 			const { id: blockId } = await this.addBlock(programId, 'Block 1');
-			const { id: weekId } = await this.addWeek(programId, blockId, 'Week 1');
-			await this.plans.createWorkout({ programId, blockId, weekId }, body);
+			await this.addWeek(programId, blockId, 'Week 1');
 			return programId;
 		} catch (error) {
 			throw Error(`Program created. Open it from My programs to finish setup. ${message(error)}`);
 		}
+	}
+	async renameProgram(id: number, name: string) {
+		const result = await this.plans.renameProgram(id, requiredName(name));
+		return { id, name: result.name };
+	}
+	deleteProgram(id: number) {
+		return this.plans.deleteProgram(id);
+	}
+	async renameBlock(id: number, blockId: number, name: string) {
+		const result = await this.plans.renameBlock(id, blockId, requiredName(name));
+		return { id: blockId, name: result.name };
+	}
+	deleteBlock(id: number, blockId: number) {
+		return this.plans.deleteBlock(id, blockId);
+	}
+	async renameWeek(ref: WeekRef, name: string) {
+		const result = await this.plans.renameWeek(ref, requiredName(name));
+		return { id: ref.weekId, name: result.name };
+	}
+	reorderBlocks(id: number, ids: number[]) {
+		return this.plans.reorderBlocks(id, ids);
+	}
+	reorderWeeks(id: number, blockId: number, ids: number[]) {
+		return this.plans.reorderWeeks(id, blockId, ids);
+	}
+	reorderWorkouts(ref: WeekRef, ids: number[]) {
+		return this.plans.reorderWorkouts(ref, ids);
 	}
 	async addBlock(programId: number, name: string) {
 		const result = await this.plans.addBlock(programId, name);

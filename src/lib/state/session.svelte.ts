@@ -19,6 +19,7 @@ class Session {
 	repository = $state.raw<PlanRepository>(this.local);
 	user = $state.raw<User>();
 	guest = $derived(!this.user);
+	storageNotice = $derived(this.guest ? 'Guest programs are saved in this browser only.' : '');
 	ready = $state(false);
 	error = $state('');
 	get canRetry() {
