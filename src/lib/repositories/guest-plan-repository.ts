@@ -4,12 +4,14 @@ import type {
 	Exercise,
 	Named,
 	Program,
+	Week,
 	WeekRef,
 	Workout,
 	WorkoutDraft,
 } from '../domain/models';
 import { byId, locateWorkout, summarize } from '../domain/helpers';
 import type { PlanRepository } from './plan-repository';
+import { requiredName } from '../domain/validation';
 import { samples } from './guest-samples';
 
 const key = 'progit.guest';
@@ -140,57 +142,110 @@ export class GuestPlanRepository implements PlanRepository {
 						for (const row of workout.exercises) names.add(row.name);
 		return [...names].map((name, i) => ({ name, id: i + 1 }));
 	}
-	async createProgram(name: string, first: WorkoutDraft) {
+	async createProgram(name: string) {
 		const id = this.next();
 		this.plans.unshift({
 			id,
-			name,
+			name: requiredName(name),
 			blocks: [
 				{
 					id: this.next(),
 					name: 'Block 1',
-					weeks: [
-						{
-							id: this.next(),
-							name: 'Week 1',
-							workouts: [{ ...structuredClone(first), id: this.next() }],
-						},
-					],
+					weeks: [{ id: this.next(), name: 'Week 1', workouts: [] }],
 				},
 			],
 		});
 		return this.save(id);
+	}
+	private rename(item: Named, name: string) {
+		item.name = requiredName(name);
+		return this.save({ id: item.id, name: item.name });
+	}
+	async renameProgram(id: number, name: string) {
+		return this.rename(byId(this.plans, id), name);
+	}
+	private remove(items: Named[], id: number) {
+		items.splice(items.indexOf(byId(items, id)), 1);
+		this.save(undefined);
+	}
+	async deleteProgram(id: number) {
+		this.remove(this.plans, id);
+	}
+	async renameBlock(id: number, blockId: number, name: string) {
+		return this.rename(this.block(id, blockId), name);
+	}
+	async deleteBlock(id: number, blockId: number) {
+		this.remove(byId(this.plans, id).blocks, blockId);
+	}
+	async renameWeek(ref: WeekRef, name: string) {
+		return this.rename(this.week(ref), name);
+	}
+	private order<T extends Named>(items: T[], ids: number[]) {
+		const lookup = new Map(items.map((item) => [item.id, item]));
+		if (new Set(ids).size !== ids.length) throw Error('duplicate_id');
+		if (ids.length !== items.length || ids.some((id) => !lookup.has(id)))
+			throw Error('invalid_order');
+		items.splice(0, items.length, ...ids.map((id) => lookup.get(id)!));
+		this.save(undefined);
+	}
+	async reorderBlocks(id: number, ids: number[]) {
+		this.order(byId(this.plans, id).blocks, ids);
+	}
+	async reorderWeeks(id: number, blockId: number, ids: number[]) {
+		this.order(this.block(id, blockId).weeks, ids);
+	}
+	async reorderWorkouts(ref: WeekRef, ids: number[]) {
+		this.order(this.week(ref).workouts, ids);
 	}
 	async addBlock(id: number, name: string) {
 		const block: Block = { id: this.next(), name, weeks: [] };
 		byId(this.plans, id).blocks.push(block);
 		return this.save(block);
 	}
+	async copyBlock(programId: number, blockId: number, name: string) {
+		const program = byId(this.plans, programId);
+		const source = byId(program.blocks, blockId);
+		const copy: Block = {
+			id: this.next(),
+			name: requiredName(name),
+			weeks: source.weeks.map((week) => this.cloneWeek(week)),
+		};
+		program.blocks.push(copy);
+		return this.save(copy);
+	}
 	async addWeek(id: number, blockId: number, name: string) {
 		const week = { id: this.next(), name, workouts: [] };
 		this.block(id, blockId).weeks.push(week);
 		return this.save(week);
 	}
+	private cloneWeek(source: Week) {
+		const copy = structuredClone(source);
+		copy.id = this.next();
+		for (const workout of copy.workouts) {
+			workout.id = this.next();
+			for (const row of workout.exercises) row.id = this.next();
+		}
+		return copy;
+	}
 	async copyWeek(ref: WeekRef, name: string, target: CopyDestination) {
-		const copy = structuredClone(this.week(ref));
+		const source = this.week(ref);
 		let block: Block;
 		if ('newBlock' in target) {
 			block = { id: this.next(), name: target.newBlock, weeks: [] };
 			byId(this.plans, ref.programId).blocks.push(block);
 		} else block = this.block(ref.programId, target.blockId);
+		const copy = this.cloneWeek(source);
 		copy.name = name;
-		copy.id = this.next();
-		for (const workout of copy.workouts) workout.id = this.next();
 		block.weeks.push(copy);
 		return this.save(block);
 	}
 	async deleteWeek(ref: WeekRef) {
 		const block = this.block(ref.programId, ref.blockId);
-		block.weeks = block.weeks.filter((w) => w.id !== ref.weekId);
-		this.save(undefined);
+		this.remove(block.weeks, ref.weekId);
 	}
 	async createWorkout(ref: WeekRef, draft: WorkoutDraft) {
 		const workout = { ...structuredClone(draft), id: this.next() };
+		for (const row of workout.exercises) row.id = this.next();
 		this.week(ref).workouts.push(workout);
 		return this.save(workout);
 	}
@@ -201,7 +256,9 @@ export class GuestPlanRepository implements PlanRepository {
 	}
 	async updateWorkout(programId: number, original: Workout, draft: WorkoutDraft) {
 		const { workout } = this.find(programId, original.id);
-		Object.assign(workout, structuredClone(draft));
+		const updated = structuredClone(draft);
+		for (const row of updated.exercises) row.id ??= this.next();
+		Object.assign(workout, updated);
 		return this.save(workout);
 	}
 	async deleteWorkout(programId: number, id: number) {

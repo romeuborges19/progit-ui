@@ -1,5 +1,9 @@
 <script lang="ts">
 	const paths = {
+		grip: 'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
+		left: 'm15 6-6 6 6 6',
+		right: 'm9 6 6 6-6 6',
+		check: 'm5 12 4 4L19 6',
 		info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
 		up: 'm6 15 6-6 6 6',
 		diagonal: 'M5 19 19 5M6 5h13v13',

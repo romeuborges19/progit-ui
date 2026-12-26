@@ -20,14 +20,17 @@ it('maps nested detail in prescribed order and preserves zero targets', () => {
 			{
 				id: 2,
 				name: 'Block',
+				block_order: 5,
 				training_weeks: [
 					{
 						id: 3,
 						name: 'Week',
+						week_order: 3,
 						workouts: [
 							{
 								id: 5,
 								name: 'A',
+								workout_order: 4,
 								focus: 'Push',
 								exercises: [row, { ...row, id: 6, exercise_order: 1 }],
 							},
@@ -70,4 +73,25 @@ it('sends only the selected week destination', () => {
 		name: 'A',
 		new_training_block: { name: 'B' },
 	});
+});
+
+it('keeps hierarchy array positions despite gaps and ties in order values', () => {
+	const workouts = [8, 3].map((id, i) => ({
+		id,
+		name: 'Day',
+		workout_order: i + 5,
+		focus: '',
+		exercises: [],
+	}));
+	const training_weeks = [11, 12].map((id) => ({ id, name: 'A', week_order: 3, workouts }));
+	const training_blocks = [24, 7].map((id, i) => ({
+		id,
+		name: 'B',
+		block_order: 2 + i * 6,
+		training_weeks,
+	}));
+	const plan = fromDetail({ id: 1, name: 'Plan', author_id: 1, training_blocks });
+	expect(plan.blocks.map((b) => b.id)).toEqual([24, 7]);
+	expect(plan.blocks[1].weeks.map((w) => w.id)).toEqual([11, 12]);
+	expect(plan.blocks[0].weeks[0].workouts.map((w) => w.id)).toEqual([8, 3]);
 });

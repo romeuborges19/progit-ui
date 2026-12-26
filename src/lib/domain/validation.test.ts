@@ -44,3 +44,24 @@ it('accepts positive integer IDs including legacy time-based IDs', () => {
 		expect(parseId(invalid)).toBeUndefined();
 	expect(parseId('1789000000000')).toBe(1789000000000);
 });
+
+it('trims inline text, allows optional zeros and rejects unfinished cells', () => {
+	const row = { name: ' Lift ', sets: 1, reps: 1, weight: 0, rpe: 0, rir: 0 };
+	const draft = { name: ' Day ', focus: '  ', exercises: [row] };
+	expect(validateWorkout(draft)).toEqual({
+		name: 'Day',
+		focus: '',
+		exercises: [{ ...row, name: 'Lift' }],
+	});
+	for (const change of [
+		{ name: ' ' },
+		{ sets: NaN },
+		{ reps: 0 },
+		{ weight: -1 },
+		{ rpe: 9.99 },
+		{ rir: 0.01 },
+	])
+		expect(() => validateWorkout({ ...draft, exercises: [{ ...row, ...change }] })).toThrow();
+	expect(() => validateWorkout({ ...draft, focus: 'x'.repeat(256) })).toThrow();
+	expect(() => requiredName('  ')).toThrow();
+});

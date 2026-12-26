@@ -4,6 +4,7 @@
 	import '#lib/styles/base.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { LayoutProps } from './$types';
 	import { session } from '#lib/state/session.svelte.ts';
@@ -23,7 +24,7 @@
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
-<div class="shell">
+<div class={['shell', { wide: page.route.id === '/programs/[programId]' }]}>
 	<AppHeader
 		username={session.user?.username}
 		loading={!session.ready && !session.error}
@@ -52,6 +53,12 @@
 		font: 550 15px/1.5 var(--font);
 		-webkit-font-smoothing: antialiased;
 		overflow-wrap: anywhere;
+	}
+	.wide {
+		--width: calc(100% - 2 * clamp(14px, 3vw, 52px));
+	}
+	.wide main {
+		padding-top: 20px;
 	}
 	main {
 		width: var(--width);

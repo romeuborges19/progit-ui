@@ -11,11 +11,12 @@
 	let { children, detail = false }: { detail?: boolean; children: Snippet<[Program, Programs]> } =
 		$props();
 	const store = new Programs(session.repository);
+	let programId = $derived(parseId(page.params.programId));
 	let reload = $state(0);
 	$effect(() => {
 		reload;
 		const controller = new AbortController();
-		const id = parseId(page.params.programId);
+		const id = programId;
 		void store.load(controller.signal, id ?? 0).then(() => {
 			if (!controller.signal.aborted && page.url.hash) void reveal(page.url.hash.slice(1));
 		});

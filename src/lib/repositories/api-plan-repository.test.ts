@@ -84,13 +84,120 @@ it('omits unchanged rows on PUT and sends an empty list to clear them', async ()
 		{ path: '/workout/9', method: 'PUT', body: { name: 'Upper', focus: 'Power', exercises: [] } },
 	]);
 });
-it('creates Block 1 and Week 1 before posting the initial workout', async () => {
-	const { repo, calls } = setup(...[1, 2, 3, 4].map((id) => Response.json({ id })));
-	expect(await repo.createProgram('Build', { ...draft, exercises: [] })).toBe(1);
+it('creates Block 1 and Week 1 without an initial workout', async () => {
+	const { repo, calls } = setup(...[1, 2, 3].map((id) => Response.json({ id })));
+	expect(await repo.createProgram('Build')).toBe(1);
 	expect(calls.map((c) => c.body)).toEqual([
 		{ name: 'Build' },
 		{ name: 'Block 1' },
 		{ name: 'Week 1' },
-		{ name: 'Upper', focus: 'Power', exercises: [] },
 	]);
+});
+const empty = () => new Response(null, { status: 204 });
+it('renames and deletes each entity and sends only the full ID lists to order endpoints', async () => {
+	const renamed = (id: number) => Response.json({ id, name: 'New', author_id: 99 });
+	const { repo, calls } = setup(
+		renamed(1),
+		renamed(2),
+		renamed(3),
+		...Array.from({ length: 7 }, empty),
+	);
+	expect(await repo.renameProgram(1, 'New')).toStrictEqual({ id: 1, name: 'New' });
+	expect(await repo.renameBlock(1, 2, 'New')).toStrictEqual({ id: 2, name: 'New' });
+	expect(await repo.renameWeek(ref, 'New')).toStrictEqual({ id: 3, name: 'New' });
+	await repo.reorderBlocks(1, [4, 2]);
+	await repo.reorderWeeks(1, 2, [7, 3]);
+	await repo.reorderWorkouts(ref, []);
+	await repo.deleteWorkout(1, 9);
+	await repo.deleteWeek(ref);
+	await repo.deleteBlock(1, 2);
+	await repo.deleteProgram(1);
+	const block = '/program/1/training-block/2';
+	const week = block + '/week/3';
+	expect(calls.map((c) => [c.method, c.path, c.body])).toStrictEqual([
+		['PUT', '/program/1', { name: 'New' }],
+		['PUT', block, { name: 'New' }],
+		['PUT', week, { name: 'New' }],
+		['PUT', '/program/1/training-block/order', { ids: [4, 2] }],
+		['PUT', block + '/week/order', { ids: [7, 3] }],
+		['PUT', week + '/workout/order', { ids: [] }],
+		['DELETE', '/workout/9', undefined],
+		['DELETE', week, undefined],
+		['DELETE', block, undefined],
+		['DELETE', '/program/1', undefined],
+	]);
+});
+
+it('duplicates a workout atomically with catalog IDs and no source workout or row IDs', async () => {
+	const { repo, calls } = setup(Response.json(saved, { status: 201 }));
+	const source = {
+		...draft,
+		id: 11,
+		exercises: [{ ...draft.exercises[0], id: 64, exerciseId: 21 }],
+	};
+	await repo.createWorkout(ref, source);
+	expect(calls).toStrictEqual([
+		{
+			method: 'POST',
+			path: '/program/1/training-block/2/week/3/workout',
+			body: {
+				name: 'Upper',
+				focus: 'Power',
+				exercises: [{ exercise_id: 21, exercise_order: 1, sets: 3, reps: 8, weight: 0 }],
+			},
+		},
+	]);
+});
+
+it('reads a program, copies a week and propagates order errors and missing items', async () => {
+	const block = { id: 2, name: 'Base', block_order: 3, training_weeks: [] };
+	const { repo, calls } = setup(
+		Response.json({ id: 1, name: 'Plan', training_blocks: [block] }),
+		Response.json(block),
+		Response.json({ code: 'invalid_order' }, { status: 400 }),
+		Response.json({ code: 'not_found' }, { status: 404 }),
+	);
+	expect(await repo.detail(1)).toEqual({
+		id: 1,
+		name: 'Plan',
+		blocks: [{ id: 2, name: 'Base', weeks: [] }],
+	});
+	expect(await repo.copyWeek(ref, 'Copy', { blockId: 2 })).toEqual({
+		id: 2,
+		name: 'Base',
+		weeks: [],
+	});
+	expect(calls[1]).toEqual({
+		method: 'POST',
+		path: '/program/1/training-block/2/week/3/copy',
+		body: { name: 'Copy' },
+	});
+	await expect(repo.reorderWeeks(1, 2, [7])).rejects.toMatchObject({ code: 'invalid_order' });
+	expect(await repo.detail(1)).toBeUndefined();
+});
+
+it('posts only the block name and maps the copied block, including empty blocks', async () => {
+	const block = { id: 4, name: 'Base (copy)', block_order: 2 };
+	const week = { id: 5, name: 'Week 1', workouts: [saved] };
+	const { repo, calls } = setup(
+		Response.json({ ...block, training_weeks: [{ ...week, week_order: 1 }] }, { status: 201 }),
+		Response.json({ ...block, training_weeks: [] }, { status: 201 }),
+	);
+	expect(await repo.copyBlock(1, 2, block.name)).toEqual({
+		id: 4,
+		name: block.name,
+		weeks: [week],
+	});
+	expect(calls).toStrictEqual([
+		{ method: 'POST', path: '/program/1/training-block/2/copy', body: { name: block.name } },
+	]);
+	expect(await repo.copyBlock(1, 3, block.name)).toEqual({ id: 4, name: block.name, weeks: [] });
+});
+
+it.each([
+	[400, 'name_required'],
+	[404, 'not_found'],
+] as const)('propagates block copy errors (%i)', async (status, code) => {
+	const { repo } = setup(Response.json({ code }, { status }));
+	await expect(repo.copyBlock(1, 2, 'Copy')).rejects.toMatchObject({ status, code });
 });

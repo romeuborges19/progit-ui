@@ -4,18 +4,19 @@
 	let {
 		list = $bindable(),
 		sort = $bindable(),
-		guest,
+		notice,
+		create,
 		total,
-	}: { list: boolean; sort: string; guest: boolean; total: number } = $props();
+	}: { list: boolean; sort: string; notice: string; create: () => void; total: number } = $props();
 </script>
 
 <div class="title">
 	<h1>My programs <span>{total}</span></h1>
-	<Button href="/programs/new" variant="primary"><Icon name="plus" size={20} />New program</Button>
+	<Button onclick={create} variant="primary"><Icon name="plus" size={20} />New program</Button>
 </div>
 <div class="tools">
-	{#if guest}<p>
-			<Icon name="info" size={17} />Guest programs are saved in this browser only.
+	{#if notice}<p>
+			<Icon name="info" size={17} />{notice}
 		</p>{/if}
 	<div class="controls">
 		<label>
