@@ -41,6 +41,8 @@
 <style>
 	div {
 		display: flex;
+		opacity: var(--order-opacity, 0);
+		transition: opacity var(--speed);
 		align-items: center;
 		color: var(--muted);
 	}
@@ -91,6 +93,9 @@
 		height: 20px;
 	}
 	@media (pointer: coarse) {
+		div {
+			opacity: 1;
+		}
 		button {
 			width: 32px;
 			height: 36px;

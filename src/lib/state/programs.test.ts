@@ -46,3 +46,29 @@ it('keeps one coordinator per workout and flushes changes before copying a week'
 	await store.deleteWorkout(ref, sheet.draft.id);
 	expect(store.pending).toHaveLength(0);
 });
+
+it('flushes workouts across the entire block before appending and returning the copy', async () => {
+	const { store, program } = await loaded();
+	const block = program.blocks[0];
+	block.name = '🏋'.repeat(255);
+	store.sheet(block.weeks[0].workouts[0]).draft.name = 'Edited';
+	store.sheet(block.weeks.at(-1)!.workouts.at(-1)!).draft.exercises[0].sets = 7;
+	const id = await store.copyBlock(block);
+	const copy = program.blocks.at(-1)!;
+	expect(copy.id).toBe(id);
+	expect(copy.name).toBe('🏋'.repeat(248) + ' (copy)');
+	expect(copy.weeks[0].workouts[0].name).toBe('Edited');
+	expect(copy.weeks.at(-1)!.workouts.at(-1)!.exercises[0].sets).toBe(7);
+	expect(store.pending).toHaveLength(0);
+});
+
+it('leaves the block list unchanged when a workout cannot be saved', async () => {
+	const { store, repo, program } = await loaded();
+	const copy = vi.spyOn(repo, 'copyBlock');
+	const block = program.blocks[0];
+	const before = [...program.blocks];
+	store.sheet(block.weeks[1].workouts[0]).draft.name = '';
+	await expect(store.copyBlock(block)).rejects.toThrow('Finish saving');
+	expect(copy).not.toHaveBeenCalled();
+	expect(program.blocks).toEqual(before);
+});

@@ -14,11 +14,13 @@
 		store,
 		ref,
 		workout,
+		maxRows,
 		order,
 	}: {
 		store: Programs;
 		ref: WeekRef;
 		workout: Workout;
+		maxRows: number;
 		order: Order;
 	} = $props();
 	let save = $derived(store.sheet(workout));
@@ -29,7 +31,7 @@
 		save.editing();
 		rows.push({ name: '', sets: 3, reps: 8 });
 		await tick();
-		body.querySelector<HTMLInputElement>('tr:last-child input')?.focus();
+		body.rows[rows.length - 1]?.querySelector('input')?.focus();
 	}
 	function reorder(from: number, to: number) {
 		move(rows, from, to);
@@ -114,6 +116,11 @@
 						}}
 					/>
 				{/each}
+				{#each { length: maxRows - rows.length } as _}
+					<tr class="filler" aria-hidden="true">
+						<td colspan="8"></td>
+					</tr>
+				{/each}
 			</tbody>
 		</table>
 	</div>
@@ -143,6 +150,8 @@
 
 <style>
 	article {
+		display: flex;
+		flex-direction: column;
 		flex: 0 0 clamp(500px, 38vw, 590px);
 		min-width: 0;
 		background: white;
@@ -167,6 +176,10 @@
 	}
 	header {
 		padding: 9px 8px 0;
+	}
+	header:hover,
+	header:focus-within {
+		--order-opacity: 1;
 	}
 	input {
 		width: 100%;
@@ -227,10 +240,23 @@
 		scrollbar-width: thin;
 	}
 	table {
+		--exercise-height: 42px;
 		width: 100%;
 		table-layout: fixed;
 		border-collapse: collapse;
 		min-width: 450px;
+	}
+	.filler {
+		pointer-events: none;
+	}
+	.filler td {
+		padding: 0;
+		border-top: 1px solid var(--line);
+	}
+	.filler td::before {
+		content: '';
+		display: block;
+		height: var(--exercise-height);
 	}
 	th {
 		width: 9.6%;
@@ -260,6 +286,7 @@
 		width: 31px;
 	}
 	.add {
+		margin-top: auto;
 		width: 100%;
 		background: transparent;
 		cursor: pointer;
@@ -289,6 +316,7 @@
 			font-size: 16px;
 		}
 		table {
+			--exercise-height: 48px;
 			min-width: 510px;
 		}
 	}

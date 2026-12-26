@@ -110,6 +110,9 @@ export class ApiPlanRepository implements PlanRepository {
 		const result = await this.plans.addBlock(programId, name);
 		return { id: result.id, name: result.name, weeks: [] };
 	}
+	async copyBlock(programId: number, blockId: number, name: string) {
+		return fromBlock(await this.plans.copyBlock(programId, blockId, requiredName(name)));
+	}
 	async addWeek(programId: number, blockId: number, name: string) {
 		const result = await this.plans.addWeek(programId, blockId, name);
 		return { id: result.id, name: result.name, workouts: [] };

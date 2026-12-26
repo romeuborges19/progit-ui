@@ -29,6 +29,7 @@ Each block has a tab. Select a tab to see its weeks stacked vertically. Scroll a
 
 - Use **Tab** and **Shift+Tab** to move through fields. **Enter** saves immediately. **Escape** restores the value from when you entered the field.
 - **Add exercise** starts a row with 3 sets of 8 reps. Choose an exercise from the catalog or type a new name. An unfinished row or invalid target keeps the whole workout as a local draft. Finish or remove the row to save. Row removal saves immediately.
+- Select **Copy block** on the active tab to append an independent copy of all its weeks, workouts and exercises in order. The workbook saves pending workout edits first, then opens the copy with its name selected for renaming. Finish any invalid drafts before copying.
 - Drag a handle or use the arrow buttons to reorder items within their parent. Copy a week to the same block, another block or a new block. Duplicate a workout to append an independent copy to its week.
 - Watch each workout’s save indicator. If a write fails, **Retry** sends the latest draft and **Revert** restores the last confirmed version. Switching tabs retains drafts in memory. Only saved changes survive a reload.
 
@@ -36,7 +37,7 @@ Each block has a tab. Select a tab to see its weeks stacked vertically. Scroll a
 
 - `src/lib/domain` defines models, ID and summary helpers, and validation for names, credentials and numeric training targets.
 - `src/lib/api` contains the HTTP client, token storage, wire types, mappers and endpoint modules. Add future Logbook endpoints in a sibling API module using the shared client. Only explicitly selected fields go on the wire.
-- `src/lib/repositories` implements the same `PlanRepository` for API and guest workspaces. API reads take abort signals. The guest repository migrates legacy per-set targets by combining consecutive identical sets, repairs duplicate IDs and assigns fresh IDs to copied weeks and workouts.
+- `src/lib/repositories` implements the same `PlanRepository` for API and guest workspaces. API reads take abort signals. The guest repository migrates legacy per-set targets by combining consecutive identical sets, repairs duplicate IDs and assigns fresh IDs to copied blocks, weeks, workouts and exercise rows.
 - `src/lib/state` holds the session and page-scoped program and exercise catalog stores. Session changes replace the active repository. Each dialog and editor manages its own pending state and errors.
 - `src/lib/components` groups shared UI, layout, authentication, catalog, workbook and sheet components. Component styles are scoped. `src/lib/styles` contains only design tokens and a small reset.
 

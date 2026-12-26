@@ -9,9 +9,15 @@ import type {
 	Block,
 } from '../domain/models';
 import { byId, message } from '../domain/helpers';
+import { maxName } from '../domain/validation';
 import { WorkoutAutosave } from './workout-autosave.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { tick } from 'svelte';
+
+function copyName(name: string) {
+	const suffix = ' (copy)';
+	return [...name].slice(0, maxName - suffix.length).join('') + suffix;
+}
 
 export class Programs {
 	summaries = $state.raw<ProgramSummary[]>([]);
@@ -112,6 +118,14 @@ export class Programs {
 		p.blocks.push(block);
 		return block.id;
 	}
+	async copyBlock(block: Block) {
+		const p = this.program!;
+		const workouts = block.weeks.flatMap((week) => week.workouts);
+		await Promise.all(workouts.map((w) => this.finish(w)));
+		const copy = await this.repo.copyBlock(p.id, block.id, copyName(block.name));
+		p.blocks.push(copy);
+		return copy.id;
+	}
 	async deleteProgram() {
 		const p = this.program!;
 		await this.repo.deleteProgram(p.id);
@@ -159,7 +173,7 @@ export class Programs {
 		const week = byId(byId(this.program!.blocks, ref.blockId).weeks, ref.weekId);
 		if (source) await this.finish(source);
 		const draft = source
-			? { ...$state.snapshot(source), name: [...source.name].slice(0, 248).join('') + ' (copy)' }
+			? { ...$state.snapshot(source), name: copyName(source.name) }
 			: { name: 'Workout ' + (week.workouts.length + 1), focus: '', exercises: [] };
 		const workout = await this.repo.createWorkout(ref, draft);
 		week.workouts.push(workout);

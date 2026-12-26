@@ -82,6 +82,7 @@
 	}
 	tr:hover,
 	tr:focus-within {
+		--order-opacity: 1;
 		background: #fafbfc;
 	}
 	tr:global(.over) {
@@ -92,7 +93,7 @@
 		display: block;
 		width: 100%;
 		min-width: 0;
-		height: 42px;
+		height: var(--exercise-height);
 		border: none;
 		background: transparent;
 		font-size: 13px;
@@ -139,7 +140,6 @@
 	@media (pointer: coarse) {
 		input,
 		button {
-			height: 48px;
 			font-size: 16px;
 		}
 	}

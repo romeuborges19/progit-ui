@@ -61,6 +61,12 @@ export class ProgramsApi {
 	addBlock(id: number, name: string) {
 		return this.client.request<CreatedBlock>(blocks(id), { method: 'POST', body: { name } });
 	}
+	copyBlock(programId: number, blockId: number, name: string) {
+		return this.client.request<BlockDetail>(`${blocks(programId)}/${blockId}/copy`, {
+			method: 'POST',
+			body: { name },
+		});
+	}
 	addWeek(id: number, blockId: number, name: string) {
 		return this.client.request<CreatedWeek>(weeks(id, blockId), { method: 'POST', body: { name } });
 	}

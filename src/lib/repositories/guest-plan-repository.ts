@@ -4,6 +4,7 @@ import type {
 	Exercise,
 	Named,
 	Program,
+	Week,
 	WeekRef,
 	Workout,
 	WorkoutDraft,
@@ -201,24 +202,40 @@ export class GuestPlanRepository implements PlanRepository {
 		byId(this.plans, id).blocks.push(block);
 		return this.save(block);
 	}
+	async copyBlock(programId: number, blockId: number, name: string) {
+		const program = byId(this.plans, programId);
+		const source = byId(program.blocks, blockId);
+		const copy: Block = {
+			id: this.next(),
+			name: requiredName(name),
+			weeks: source.weeks.map((week) => this.cloneWeek(week)),
+		};
+		program.blocks.push(copy);
+		return this.save(copy);
+	}
 	async addWeek(id: number, blockId: number, name: string) {
 		const week = { id: this.next(), name, workouts: [] };
 		this.block(id, blockId).weeks.push(week);
 		return this.save(week);
 	}
-	async copyWeek(ref: WeekRef, name: string, target: CopyDestination) {
-		const copy = structuredClone(this.week(ref));
-		let block: Block;
-		if ('newBlock' in target) {
-			block = { id: this.next(), name: target.newBlock, weeks: [] };
-			byId(this.plans, ref.programId).blocks.push(block);
-		} else block = this.block(ref.programId, target.blockId);
-		copy.name = name;
+	private cloneWeek(source: Week) {
+		const copy = structuredClone(source);
 		copy.id = this.next();
 		for (const workout of copy.workouts) {
 			workout.id = this.next();
 			for (const row of workout.exercises) row.id = this.next();
 		}
+		return copy;
+	}
+	async copyWeek(ref: WeekRef, name: string, target: CopyDestination) {
+		const source = this.week(ref);
+		let block: Block;
+		if ('newBlock' in target) {
+			block = { id: this.next(), name: target.newBlock, weeks: [] };
+			byId(this.plans, ref.programId).blocks.push(block);
+		} else block = this.block(ref.programId, target.blockId);
+		const copy = this.cloneWeek(source);
+		copy.name = name;
 		block.weeks.push(copy);
 		return this.save(block);
 	}

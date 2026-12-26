@@ -175,3 +175,29 @@ it('reads a program, copies a week and propagates order errors and missing items
 	await expect(repo.reorderWeeks(1, 2, [7])).rejects.toMatchObject({ code: 'invalid_order' });
 	expect(await repo.detail(1)).toBeUndefined();
 });
+
+it('posts only the block name and maps the copied block, including empty blocks', async () => {
+	const block = { id: 4, name: 'Base (copy)', block_order: 2 };
+	const week = { id: 5, name: 'Week 1', workouts: [saved] };
+	const { repo, calls } = setup(
+		Response.json({ ...block, training_weeks: [{ ...week, week_order: 1 }] }, { status: 201 }),
+		Response.json({ ...block, training_weeks: [] }, { status: 201 }),
+	);
+	expect(await repo.copyBlock(1, 2, block.name)).toEqual({
+		id: 4,
+		name: block.name,
+		weeks: [week],
+	});
+	expect(calls).toStrictEqual([
+		{ method: 'POST', path: '/program/1/training-block/2/copy', body: { name: block.name } },
+	]);
+	expect(await repo.copyBlock(1, 3, block.name)).toEqual({ id: 4, name: block.name, weeks: [] });
+});
+
+it.each([
+	[400, 'name_required'],
+	[404, 'not_found'],
+] as const)('propagates block copy errors (%i)', async (status, code) => {
+	const { repo } = setup(Response.json({ code }, { status }));
+	await expect(repo.copyBlock(1, 2, 'Copy')).rejects.toMatchObject({ status, code });
+});

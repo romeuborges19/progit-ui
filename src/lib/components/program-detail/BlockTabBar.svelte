@@ -31,8 +31,10 @@
 				store.reorder(program.blocks, from, to, (ids) => store.repo.reorderBlocks(program.id, ids)),
 		};
 	}
-	async function add() {
-		const id = await store.addBlock('Block ' + (program.blocks.length + 1));
+	async function add(source?: Block) {
+		const id = source
+			? await store.copyBlock(source)
+			: await store.addBlock('Block ' + (program.blocks.length + 1));
 		await select(id);
 		await tick();
 		document.querySelector<HTMLInputElement>('#block-' + id + ' input')?.select();
@@ -71,6 +73,15 @@
 						save={(name) => store.rename(block, store.repo.renameBlock(program.id, block.id, name))}
 					/>
 				</div>
+				<Button
+					compact
+					variant="text"
+					label="Copy block"
+					disabled={store.busy}
+					onclick={() => store.run(() => add(block))}
+				>
+					<Icon name="copy" size={15} />
+				</Button>
 				<Button
 					compact
 					variant="text"
@@ -122,6 +133,10 @@
 		color: var(--muted);
 		border: 1px solid transparent;
 		border-bottom: 0;
+	}
+	.tab:hover,
+	.tab:focus-within {
+		--order-opacity: 1;
 	}
 	.tab:hover {
 		background: var(--shade);

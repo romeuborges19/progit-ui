@@ -151,3 +151,39 @@ it('persists workbook CRUD and full permutations, including independent duplicat
 	expect(await new GuestPlanRepository(data).detail(programId)).toBeUndefined();
 	await expect(fresh.deleteProgram(programId)).rejects.toThrow();
 });
+
+it('persists an ordered, independent block copy with fresh IDs at every level', async () => {
+	const data = storage();
+	const repo = new GuestPlanRepository(data);
+	const program = (await repo.detail(3))!;
+	const source = program.blocks[0];
+	const copy = await repo.copyBlock(program.id, source.id, 'Next');
+	expect(copy.name).toBe('Next');
+	expect(copy.weeks).toMatchObject(
+		source.weeks.map(({ name, workouts }) => ({
+			name,
+			workouts: workouts.map(({ name, focus, exercises }) => ({ name, focus, exercises })),
+		})),
+	);
+	const copiedIds = ids([{ ...program, blocks: [copy] }]).slice(1);
+	expect(copiedIds[0]).toBeGreaterThan(Math.max(...ids(samples())));
+	for (let i = 1; i < copiedIds.length; i++) expect(copiedIds[i]).toBeGreaterThan(copiedIds[i - 1]);
+
+	const stored = (await new GuestPlanRepository(data).detail(3))!;
+	expect(stored.blocks).toEqual([...program.blocks, copy]);
+	const workout = copy.weeks[0].workouts[0];
+	workout.exercises[0].reps = 42;
+	await repo.updateWorkout(3, workout, workout);
+	await repo.deleteWeek({ programId: 3, blockId: copy.id, weekId: copy.weeks[1].id });
+	const edited = (await new GuestPlanRepository(data).detail(3))!;
+	expect(edited.blocks.at(-1)!.weeks[0].workouts[0].exercises[0].reps).toBe(42);
+	expect(edited.blocks[0]).toEqual(source);
+});
+
+it('copies an empty guest block without inserting a default week', async () => {
+	const repo = new GuestPlanRepository(storage());
+	const empty = await repo.addBlock(3, 'Empty');
+	const copy = await repo.copyBlock(3, empty.id, 'Copy');
+	expect(copy.id).toBeGreaterThan(empty.id);
+	expect(copy.weeks).toEqual([]);
+});

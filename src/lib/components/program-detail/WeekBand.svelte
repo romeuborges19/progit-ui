@@ -26,6 +26,7 @@
 		select: (id: number) => Promise<void>;
 	} = $props();
 	let ref = $derived({ programId: program.id, blockId: block.id, weekId: week.id });
+	let maxRows = $derived(Math.max(0, ...week.workouts.map((w) => w.exercises.length)));
 	let sets = $derived(
 		week.workouts
 			.flatMap((w) => w.exercises)
@@ -93,6 +94,7 @@
 				{store}
 				{ref}
 				{workout}
+				{maxRows}
 				order={{
 					kind: 'workout',
 					parent: week.id,
@@ -139,6 +141,10 @@
 		gap: 8px;
 		margin-bottom: 10px;
 	}
+	header:hover,
+	header:focus-within {
+		--order-opacity: 1;
+	}
 	h2 {
 		font-size: 19px;
 		font-weight: 800;
@@ -156,7 +162,6 @@
 	}
 	.strip {
 		display: flex;
-		align-items: flex-start;
 		gap: 18px;
 		overflow-x: auto;
 		padding: 2px 2px 12px;
@@ -174,7 +179,6 @@
 		border: 1px dashed #bec5d1;
 		background: #ffffff66;
 		border-radius: 14px;
-		align-self: stretch;
 		width: 186px;
 		min-height: 110px;
 		cursor: pointer;

@@ -23,6 +23,7 @@ export interface PlanRepository {
 	reorderWeeks(id: number, blockId: number, ids: number[]): Promise<void>;
 	reorderWorkouts(ref: WeekRef, ids: number[]): Promise<void>;
 	addBlock(id: number, name: string): Promise<Block>;
+	copyBlock(programId: number, blockId: number, name: string): Promise<Block>;
 	addWeek(id: number, blockId: number, name: string): Promise<Week>;
 	copyWeek(ref: WeekRef, name: string, target: CopyDestination): Promise<Block>;
 	deleteWeek(ref: WeekRef): Promise<void>;
